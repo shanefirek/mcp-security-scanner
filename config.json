@@ -1,0 +1,7 @@
+{
+  "name": "mcp-security-scanner",
+  "enabled": true,
+  "type": "security",
+  "dependencies": [],
+  "api_keys_required": []
+}
