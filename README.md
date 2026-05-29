@@ -52,6 +52,87 @@ The scanner finds them, ranks them by severity, and tells you exactly how to fix
 
 ---
 
+## Installation & Usage
+
+This scanner is a portable **agent spec**, not a binary. The two files that do the work are [`agent.md`](agent.md) (the 5-stage scan procedure) and [`vulnerability-reference.md`](vulnerability-reference.md) (the threat taxonomy it scans against). You load them into whatever agent runtime you already use. `config.json` is optional metadata — you don't need it to run a scan.
+
+It needs **read access to files**, and ideally **shell access** (to inspect lock files and resolve server versions). CLI agents have both natively and run the full scan. Desktop chat apps need a filesystem connection or manual file uploads, and are best for config-level checks.
+
+```bash
+git clone https://github.com/shanefirek/mcp-security-scanner.git
+```
+
+### Claude Code (native subagent)
+
+Copy the spec into your agents directory:
+
+```bash
+mkdir -p ~/.claude/agents
+cp mcp-security-scanner/agent.md ~/.claude/agents/mcp-security-scanner.md
+cp mcp-security-scanner/vulnerability-reference.md ~/.claude/agents/
+```
+
+Then, in any project:
+
+```
+> Use the mcp-security-scanner agent to audit this project's MCP setup
+```
+
+For a project-scoped install, copy into `.claude/agents/` inside the repo instead of `~/.claude/agents/`.
+
+### OpenAI Codex CLI
+
+Define a custom subagent at `~/.codex/agents/mcp-security-scanner.toml` (personal) or `.codex/agents/` (project-scoped):
+
+```toml
+name = "mcp-security-scanner"
+description = "Audit MCP server configs and code for vulnerabilities (NSA CSI taxonomy)."
+developer_instructions = """
+Follow the 5-stage scan procedure in agent.md and the threat taxonomy in
+vulnerability-reference.md from the mcp-security-scanner repo. Audit the MCP
+configuration of the current project and produce the severity-ranked report.
+Read and analyze only — never execute MCP tools or modify files.
+"""
+```
+
+Or run it with zero setup by pointing Codex at the files directly:
+
+```
+codex "Read agent.md and vulnerability-reference.md from ./mcp-security-scanner, then audit my .claude/ and Cursor MCP configs following that procedure."
+```
+
+Codex has shell + file access, so it runs the full scan including version-pinning and code-level checks.
+
+### Claude Desktop
+
+Claude Desktop can't read local files on its own, so give it access via the [Filesystem MCP server](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), then paste the spec.
+
+1. Add the filesystem server to `claude_desktop_config.json`, scoped to the directory holding your MCP configs:
+   ```json
+   {
+     "mcpServers": {
+       "filesystem": {
+         "command": "npx",
+         "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/.config", "/Users/you/projects"]
+       }
+     }
+   }
+   ```
+2. Restart Claude Desktop.
+3. Paste the contents of `agent.md` into a new chat (or a Project's custom instructions), then ask: *"Scan my MCP configs for vulnerabilities using the read_file tool only."*
+
+### ChatGPT Desktop
+
+ChatGPT has no native local-file agent, so use a **Project** plus uploads:
+
+1. Create a Project and paste the body of `agent.md` into its custom instructions (drop the top frontmatter block — the procedure below it is platform-neutral).
+2. Upload your MCP config files (`claude_desktop_config.json`, `.cursor/mcp.json`, `.claude/settings.json`) to the conversation, or connect a filesystem-capable connector if you have one.
+3. Ask it to run the 5-stage scan and produce the report.
+
+Desktop apps handle config-level checks well. For code-level checks (parameter injection, input validation) and version-pinning, a CLI agent with shell access is more thorough.
+
+---
+
 ## Threat Categories
 
 11 categories mapped to the NSA CSI, with CWE references and real-world exploit examples.
@@ -158,7 +239,7 @@ mcp-security-scanner/
 ├── agent.md                     # Agent specification — pipeline, checks, guardrails
 ├── vulnerability-reference.md   # NSA threat taxonomy — categories, CWEs, exploits
 ├── scan-schema.sql              # SQLite schema for scan history and baselines
-└── config.json                  # Agent configuration
+└── config.json                  # Optional metadata (not required to run)
 ```
 
 ---

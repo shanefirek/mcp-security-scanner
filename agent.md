@@ -197,7 +197,7 @@ Generate two artifacts:
 If the user has initialized the scanner database (`scanner.db`), offer to persist results:
 
 ```bash
-sqlite3 agents/mcp-security-scanner/scanner.db < agents/mcp-security-scanner/scan-schema.sql
+sqlite3 scanner.db < scan-schema.sql
 ```
 
 Save scan metadata to `scans` table, individual findings to `findings` table, and server inventory to `mcp_servers` table. Check `baselines` table to suppress previously accepted findings.
